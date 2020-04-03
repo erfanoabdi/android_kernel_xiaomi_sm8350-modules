@@ -150,7 +150,6 @@ struct battery_chg_dev {
 	int				num_thermal_levels;
 	atomic_t			state;
 	struct work_struct		subsys_up_work;
-	int				fake_soc;
 };
 
 static const int battery_prop_map[BATT_PROP_MAX] = {
@@ -684,6 +683,11 @@ static int battery_psy_set_charge_current(struct battery_chg_dev *bcdev,
 	if (!bcdev->num_thermal_levels)
 		return 0;
 
+	if (bcdev->num_thermal_levels < 0) {
+		pr_err("Incorrect num_thermal_levels\n");
+		return -EINVAL;
+	}
+
 	if (val < 0 || val > bcdev->num_thermal_levels)
 		return -EINVAL;
 
@@ -723,9 +727,6 @@ static int battery_psy_get_prop(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY:
 		pval->intval = DIV_ROUND_CLOSEST(pst->prop[prop_id], 100);
-		if (IS_ENABLED(CONFIG_QTI_PMIC_GLINK_CLIENT_DEBUG) &&
-		   (bcdev->fake_soc >= 0 && bcdev->fake_soc <= 100))
-			pval->intval = bcdev->fake_soc;
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		pval->intval = DIV_ROUND_CLOSEST((int)pst->prop[prop_id], 10);
@@ -842,32 +843,6 @@ static int battery_chg_init_psy(struct battery_chg_dev *bcdev)
 
 	return 0;
 }
-
-static ssize_t fake_soc_store(struct class *c, struct class_attribute *attr,
-				const char *buf, size_t count)
-{
-	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
-						battery_class);
-	int val;
-
-	if (kstrtoint(buf, 0, &val))
-		return -EINVAL;
-
-	bcdev->fake_soc = val;
-	pr_debug("Set fake soc to %d\n", val);
-
-	return count;
-}
-
-static ssize_t fake_soc_show(struct class *c, struct class_attribute *attr,
-				char *buf)
-{
-	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
-						battery_class);
-
-	return scnprintf(buf, PAGE_SIZE, "%d\n", bcdev->fake_soc);
-}
-static CLASS_ATTR_RW(fake_soc);
 
 static ssize_t wireless_boost_en_store(struct class *c,
 					struct class_attribute *attr,
@@ -997,7 +972,6 @@ static struct attribute *battery_class_attrs[] = {
 	&class_attr_moisture_detection_status.attr,
 	&class_attr_moisture_detection_en.attr,
 	&class_attr_wireless_boost_en.attr,
-	&class_attr_fake_soc.attr,
 	NULL,
 };
 ATTRIBUTE_GROUPS(battery_class);
@@ -1007,6 +981,7 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 	struct device_node *node = bcdev->dev->of_node;
 	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
 	int i, rc, len;
+	u32 prev, val;
 
 	rc = of_property_count_elems_of_size(node, "qcom,thermal-mitigation",
 						sizeof(u32));
@@ -1014,6 +989,28 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 		return 0;
 
 	len = rc;
+
+	rc = read_property_id(bcdev, pst, BATT_CHG_CTRL_LIM_MAX);
+	if (rc < 0)
+		return rc;
+
+	prev = pst->prop[BATT_CHG_CTRL_LIM_MAX];
+
+	for (i = 0; i < len; i++) {
+		rc = of_property_read_u32_index(node, "qcom,thermal-mitigation",
+						i, &val);
+		if (rc < 0)
+			return rc;
+
+		if (val > prev) {
+			pr_err("Thermal levels should be in descending order\n");
+			bcdev->num_thermal_levels = -EINVAL;
+			return 0;
+		}
+
+		prev = val;
+	}
+
 	bcdev->thermal_levels = devm_kcalloc(bcdev->dev, len + 1,
 					sizeof(*bcdev->thermal_levels),
 					GFP_KERNEL);
@@ -1024,24 +1021,14 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 	 * Element 0 is for normal charging current. Elements from index 1
 	 * onwards is for thermal mitigation charging currents.
 	 */
+
+	bcdev->thermal_levels[0] = pst->prop[BATT_CHG_CTRL_LIM_MAX];
+
 	rc = of_property_read_u32_array(node, "qcom,thermal-mitigation",
 					&bcdev->thermal_levels[1], len);
 	if (rc < 0) {
 		pr_err("Error in reading qcom,thermal-mitigation, rc=%d\n", rc);
 		return rc;
-	}
-
-	rc = read_property_id(bcdev, pst, BATT_CHG_CTRL_LIM_MAX);
-	if (rc < 0)
-		return rc;
-
-	bcdev->thermal_levels[0] = pst->prop[BATT_CHG_CTRL_LIM_MAX];
-
-	for (i = 1; i <= len; i++) {
-		if (bcdev->thermal_levels[i] > bcdev->thermal_levels[i - 1]) {
-			pr_err("Thermal levels should be in descending order\n");
-			return -EINVAL;
-		}
 	}
 
 	bcdev->num_thermal_levels = len;
@@ -1112,7 +1099,6 @@ static int battery_chg_probe(struct platform_device *pdev)
 		goto error;
 
 	platform_set_drvdata(pdev, bcdev);
-	bcdev->fake_soc = -EINVAL;
 	rc = battery_chg_init_psy(bcdev);
 	if (rc < 0)
 		goto error;
