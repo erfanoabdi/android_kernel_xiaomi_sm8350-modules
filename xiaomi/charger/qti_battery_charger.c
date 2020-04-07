@@ -148,8 +148,6 @@ struct battery_chg_dev {
 	u32				*thermal_levels;
 	int				curr_thermal_level;
 	int				num_thermal_levels;
-	atomic_t			state;
-	struct work_struct		subsys_up_work;
 };
 
 static const int battery_prop_map[BATT_PROP_MAX] = {
@@ -199,16 +197,6 @@ static int battery_chg_write(struct battery_chg_dev *bcdev, void *data,
 				int len)
 {
 	int rc;
-
-	/*
-	 * When the subsystem goes down, it's better to return the last
-	 * known values until it comes back up. Hence, return 0 so that
-	 * pmic_glink_write() is not attempted until pmic glink is up.
-	 */
-	if (atomic_read(&bcdev->state) == PMIC_GLINK_STATE_DOWN) {
-		pr_debug("glink state is down\n");
-		return 0;
-	}
 
 	mutex_lock(&bcdev->rw_lock);
 	reinit_completion(&bcdev->ack);
@@ -280,40 +268,6 @@ static int get_property_id(struct psy_state *pst,
 	return -ENOENT;
 }
 
-static void battery_chg_notify_enable(struct battery_chg_dev *bcdev)
-{
-	struct battery_charger_set_notify_msg req_msg = { { 0 } };
-	int rc;
-
-	/* Send request to enable notification */
-	req_msg.hdr.owner = MSG_OWNER_BC;
-	req_msg.hdr.type = MSG_TYPE_NOTIFY;
-	req_msg.hdr.opcode = BC_SET_NOTIFY_REQ;
-
-	rc = battery_chg_write(bcdev, &req_msg, sizeof(req_msg));
-	if (rc < 0)
-		pr_err("Failed to enable notification rc=%d\n", rc);
-}
-
-static void battery_chg_subsys_up_work(struct work_struct *work)
-{
-	struct battery_chg_dev *bcdev = container_of(work,
-					struct battery_chg_dev, subsys_up_work);
-
-	battery_chg_notify_enable(bcdev);
-}
-
-static void battery_chg_state_cb(void *priv, enum pmic_glink_state state)
-{
-	struct battery_chg_dev *bcdev = priv;
-
-	pr_debug("state: %d\n", state);
-
-	atomic_set(&bcdev->state, state);
-	if (state == PMIC_GLINK_STATE_UP)
-		schedule_work(&bcdev->subsys_up_work);
-}
-
 /**
  * qti_battery_charger_get_prop() - Gets the property being requested
  *
@@ -363,10 +317,9 @@ int qti_battery_charger_get_prop(const char *name,
 }
 EXPORT_SYMBOL(qti_battery_charger_get_prop);
 
-static bool validate_message(void *data, size_t len)
+static bool validate_message(struct battery_charger_resp_msg *resp_msg,
+				size_t len)
 {
-	struct battery_charger_resp_msg *resp_msg = data;
-
 	if (len != sizeof(*resp_msg)) {
 		pr_err("Incorrect response length %zu for opcode %#x\n", len,
 			resp_msg->hdr.opcode);
@@ -388,7 +341,6 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 {
 	struct battery_charger_resp_msg *resp_msg = data;
 	struct battery_model_resp_msg *model_resp_msg = data;
-	u32 prop_id = resp_msg->property_id, val = resp_msg->value;
 	struct psy_state *pst;
 	bool ack_set = false;
 
@@ -404,24 +356,27 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 		}
 
 		/* Other response should be of same type as they've u32 value */
-		if (validate_message(data, len) && prop_id < pst->prop_count) {
-			pst->prop[prop_id] = val;
+		if (validate_message(resp_msg, len) &&
+		    resp_msg->property_id < pst->prop_count) {
+			pst->prop[resp_msg->property_id] = resp_msg->value;
 			ack_set = true;
 		}
 
 		break;
 	case BC_USB_STATUS_GET:
 		pst = &bcdev->psy_list[PSY_TYPE_USB];
-		if (validate_message(data, len) && prop_id < pst->prop_count) {
-			pst->prop[prop_id] = val;
+		if (validate_message(resp_msg, len) &&
+		    resp_msg->property_id < pst->prop_count) {
+			pst->prop[resp_msg->property_id] = resp_msg->value;
 			ack_set = true;
 		}
 
 		break;
 	case BC_WLS_STATUS_GET:
 		pst = &bcdev->psy_list[PSY_TYPE_WLS];
-		if (validate_message(data, len) && prop_id < pst->prop_count) {
-			pst->prop[prop_id] = val;
+		if (validate_message(resp_msg, len) &&
+		    resp_msg->property_id < pst->prop_count) {
+			pst->prop[resp_msg->property_id] = resp_msg->value;
 			ack_set = true;
 		}
 
@@ -682,11 +637,6 @@ static int battery_psy_set_charge_current(struct battery_chg_dev *bcdev,
 
 	if (!bcdev->num_thermal_levels)
 		return 0;
-
-	if (bcdev->num_thermal_levels < 0) {
-		pr_err("Incorrect num_thermal_levels\n");
-		return -EINVAL;
-	}
 
 	if (val < 0 || val > bcdev->num_thermal_levels)
 		return -EINVAL;
@@ -981,7 +931,6 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 	struct device_node *node = bcdev->dev->of_node;
 	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
 	int i, rc, len;
-	u32 prev, val;
 
 	rc = of_property_count_elems_of_size(node, "qcom,thermal-mitigation",
 						sizeof(u32));
@@ -989,28 +938,6 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 		return 0;
 
 	len = rc;
-
-	rc = read_property_id(bcdev, pst, BATT_CHG_CTRL_LIM_MAX);
-	if (rc < 0)
-		return rc;
-
-	prev = pst->prop[BATT_CHG_CTRL_LIM_MAX];
-
-	for (i = 0; i < len; i++) {
-		rc = of_property_read_u32_index(node, "qcom,thermal-mitigation",
-						i, &val);
-		if (rc < 0)
-			return rc;
-
-		if (val > prev) {
-			pr_err("Thermal levels should be in descending order\n");
-			bcdev->num_thermal_levels = -EINVAL;
-			return 0;
-		}
-
-		prev = val;
-	}
-
 	bcdev->thermal_levels = devm_kcalloc(bcdev->dev, len + 1,
 					sizeof(*bcdev->thermal_levels),
 					GFP_KERNEL);
@@ -1021,14 +948,24 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 	 * Element 0 is for normal charging current. Elements from index 1
 	 * onwards is for thermal mitigation charging currents.
 	 */
-
-	bcdev->thermal_levels[0] = pst->prop[BATT_CHG_CTRL_LIM_MAX];
-
 	rc = of_property_read_u32_array(node, "qcom,thermal-mitigation",
 					&bcdev->thermal_levels[1], len);
 	if (rc < 0) {
 		pr_err("Error in reading qcom,thermal-mitigation, rc=%d\n", rc);
 		return rc;
+	}
+
+	rc = read_property_id(bcdev, pst, BATT_CHG_CTRL_LIM_MAX);
+	if (rc < 0)
+		return rc;
+
+	bcdev->thermal_levels[0] = pst->prop[BATT_CHG_CTRL_LIM_MAX];
+
+	for (i = 1; i <= len; i++) {
+		if (bcdev->thermal_levels[i] > bcdev->thermal_levels[i - 1]) {
+			pr_err("Thermal levels should be in descending order\n");
+			return -EINVAL;
+		}
 	}
 
 	bcdev->num_thermal_levels = len;
@@ -1041,6 +978,7 @@ static int battery_chg_probe(struct platform_device *pdev)
 	struct battery_chg_dev *bcdev;
 	struct device *dev = &pdev->dev;
 	struct pmic_glink_client_data client_data = { };
+	struct battery_charger_set_notify_msg req_msg = { { 0 } };
 	int rc, i;
 
 	bcdev = devm_kzalloc(&pdev->dev, sizeof(*bcdev), GFP_KERNEL);
@@ -1075,15 +1013,12 @@ static int battery_chg_probe(struct platform_device *pdev)
 
 	mutex_init(&bcdev->rw_lock);
 	init_completion(&bcdev->ack);
-	INIT_WORK(&bcdev->subsys_up_work, battery_chg_subsys_up_work);
-	atomic_set(&bcdev->state, PMIC_GLINK_STATE_UP);
 	bcdev->dev = dev;
 
 	client_data.id = MSG_OWNER_BC;
 	client_data.name = "battery_charger";
-	client_data.msg_cb = battery_chg_callback;
+	client_data.callback = battery_chg_callback;
 	client_data.priv = bcdev;
-	client_data.state_cb = battery_chg_state_cb;
 
 	bcdev->client = pmic_glink_register_client(dev, &client_data);
 	if (IS_ERR(bcdev->client)) {
@@ -1111,7 +1046,14 @@ static int battery_chg_probe(struct platform_device *pdev)
 		goto error;
 	}
 
-	battery_chg_notify_enable(bcdev);
+	/* Send request to enable notification */
+	req_msg.hdr.owner = MSG_OWNER_BC;
+	req_msg.hdr.type = MSG_TYPE_NOTIFY;
+	req_msg.hdr.opcode = BC_SET_NOTIFY_REQ;
+
+	rc = battery_chg_write(bcdev, &req_msg, sizeof(req_msg));
+	if (rc < 0)
+		pr_err("Failed to enable notification rc=%d\n", rc);
 
 	return 0;
 error:
