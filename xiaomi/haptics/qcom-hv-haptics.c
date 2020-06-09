@@ -46,9 +46,6 @@
 #define AUTO_RES_ERROR_BIT			BIT(1)
 #define HPRW_RDY_FAULT_BIT			BIT(0)
 
-#define HAP_CFG_INT_RT_STS_REG			0x10
-#define FIFO_EMPTY_BIT				BIT(1)
-
 /* config register definitions in HAPTICS_CFG module */
 #define HAP_CFG_DRV_CTRL_REG			0x47
 #define PSTG_DLY_MASK				GENMASK(7, 6)
@@ -1687,7 +1684,6 @@ static void haptics_fifo_empty_irq_config(struct haptics_chip *chip,
 static int haptics_stop_fifo_play(struct haptics_chip *chip)
 {
 	int rc;
-	u8 val;
 
 	if (atomic_read(&chip->play.fifo_status.is_busy) == 0) {
 		dev_dbg(chip->dev, "FIFO playing is not in progress\n");
@@ -1708,18 +1704,6 @@ static int haptics_stop_fifo_play(struct haptics_chip *chip)
 	chip->custom_effect->fifo->samples = NULL;
 
 	atomic_set(&chip->play.fifo_status.is_busy, 0);
-
-	/*
-	 * All other playing modes would use AUTO mode RC
-	 * calibration except FIFO streaming mode, so restore
-	 * back to AUTO RC calibration after FIFO playing.
-	 */
-	val = CAL_RC_CLK_AUTO_VAL << CAL_RC_CLK_SHIFT;
-	rc = haptics_masked_write(chip, chip->cfg_addr_base,
-			HAP_CFG_CAL_EN_REG, CAL_RC_CLK_MASK, val);
-	if (rc < 0)
-		return rc;
-
 	dev_dbg(chip->dev, "stopped FIFO playing successfully\n");
 	return 0;
 }
@@ -1777,6 +1761,7 @@ static int haptics_erase(struct input_dev *dev, int effect_id)
 static void haptics_set_gain(struct input_dev *dev, u16 gain)
 {
 	struct haptics_chip *chip = input_get_drvdata(dev);
+	struct haptics_hw_config *config = &chip->config;
 	struct haptics_play_info *play = &chip->play;
 	u32 vmax_mv;
 
@@ -1786,7 +1771,10 @@ static void haptics_set_gain(struct input_dev *dev, u16 gain)
 	if (gain > 0x7fff)
 		gain = 0x7fff;
 
-	vmax_mv = play->effect->vmax_mv;
+	vmax_mv = config->vmax_mv;
+	if (play->effect)
+		vmax_mv = play->effect->vmax_mv;
+
 	if (chip->clamp_at_5v && (vmax_mv > CLAMPED_VMAX_MV))
 		vmax_mv = CLAMPED_VMAX_MV;
 
@@ -1935,19 +1923,8 @@ static irqreturn_t fifo_empty_irq_handler(int irq, void *data)
 	struct fifo_cfg *fifo = chip->play.effect->fifo;
 	struct fifo_play_status *status = &chip->play.fifo_status;
 	u32 samples_left;
-	u8 *samples, val;
+	u8 *samples;
 	int rc, num;
-
-	rc = haptics_read(chip, chip->cfg_addr_base,
-			HAP_CFG_INT_RT_STS_REG, &val, 1);
-	if (rc < 0)
-		return IRQ_HANDLED;
-
-	if (!(val & FIFO_EMPTY_BIT)) {
-		dev_dbg(chip->dev, "Ignore spurious/falling IRQ, INT_RT_STS = %#x\n",
-				val);
-		return IRQ_HANDLED;
-	}
 
 	if (atomic_read(&chip->play.fifo_status.written_done) == 1) {
 		/*
@@ -3275,7 +3252,7 @@ static int haptics_start_lra_calibration(struct haptics_chip *chip)
 			HAP_CFG_AUTORES_CFG_REG, AUTORES_EN_BIT |
 			AUTORES_EN_DLY_MASK | AUTORES_ERR_WINDOW_MASK,
 			AUTORES_EN_DLY_1_CYCLE << AUTORES_EN_DLY_SHIFT
-			| AUTORES_ERR_WINDOW_25_PERCENT | AUTORES_EN_BIT);
+			| AUTORES_ERR_WINDOW_50_PERCENT | AUTORES_EN_BIT);
 	if (rc < 0)
 		goto unlock;
 
@@ -3302,8 +3279,8 @@ static int haptics_start_lra_calibration(struct haptics_chip *chip)
 		goto restore;
 	}
 
-	/* wait for ~60ms to get the LRA calibration result */
-	usleep_range(60000, 65000);
+	/* wait for ~150ms to get the LRA calibration result */
+	usleep_range(150000, 155000);
 
 	rc = haptics_get_closeloop_lra_period(chip);
 	if (rc < 0)
