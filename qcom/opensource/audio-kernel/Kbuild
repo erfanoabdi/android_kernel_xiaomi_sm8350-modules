@@ -13,4 +13,11 @@ LINUXINCLUDE    += \
                 -I$(AUDIO_ROOT)/include/asoc \
                 -I$(AUDIO_ROOT)/include
 
+#for mius start
+ifeq ($(CONFIG_MIUS_PROXIMITY), y)
+LINUXINCLUDE    += \
+                -I$(AUDIO_ROOT)/include/mius
+endif
+#for mius end
+
 obj-y := dsp/ ipc/ soc/ asoc/
