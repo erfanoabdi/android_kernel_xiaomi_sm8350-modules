@@ -183,6 +183,7 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		rc = c_conn->ops.set_backlight(&c_conn->base,
 				c_conn->display, bl_lvl);
 		dsi_display->panel->bl_config.unset_bl_level = 0;
+		sysfs_notify(&bd->dev.kobj, NULL, "brightness");
 	}
 
 done:
