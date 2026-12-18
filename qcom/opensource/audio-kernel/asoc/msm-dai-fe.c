@@ -49,6 +49,18 @@ static const struct msm_aif_map msm_aif_tbl[] = {
 	{ "SLIMBUS8_HOSTLESS", "SLIMBUS8_HOSTLESS Capture", "capture", "SLIM8_UL_HL" },
 	{ "CDC_DMA_HOSTLESS", "CDC_DMA_HOSTLESS Playback", "playback", "CDC_DMA_DL_HL" },
 	{ "CDC_DMA_HOSTLESS", "CDC_DMA_HOSTLESS Capture", "capture", "CDC_DMA_UL_HL" },
+#if defined (CONFIG_TARGET_PRODUCT_CETUS)
+	{ "ULTRASOUND_HOSTLESS_USRX", "ULTRAOUND_HOSTLESS Playback", "playback", "RX1_CDC_DMA_DL_US" },
+#elif defined (CONFIG_TARGET_PRODUCT_RENOIR)
+	{ "ULTRASOUND_HOSTLESS_USRX", "ULTRAOUND_HOSTLESS Playback", "playback", "TERT_MI2S_DL_HL" },
+#elif defined(CONFIG_TARGET_PRODUCT_LISA) || defined(CONFIG_TARGET_PRODUCT_MONA) || defined(CONFIG_TARGET_PRODUCT_ZIJIN)
+	{ "ULTRASOUND_HOSTLESS_USRX", "ULTRAOUND_HOSTLESS Playback", "playback", "PRI_TDM_RX_1_DL_US" },
+#elif defined(CONFIG_TARGET_PRODUCT_TAOYAO)
+	{ "ULTRASOUND_HOSTLESS_USRX", "ULTRAOUND_HOSTLESS Playback", "playback", "PRI_MI2S_DL_HL" },
+#else
+	{ "ULTRASOUND_HOSTLESS_USRX", "ULTRAOUND_HOSTLESS Playback", "playback", "TERT_TDM_RX_1_DL_US" },
+#endif
+	{ "ULTRASOUND_HOSTLESS_USTX", "ULTRAOUND_HOSTLESS Capture", "capture", "TX4_CDC_DMA_UL_US" },
 	{ "TX3_CDC_DMA_HOSTLESS", "TX3_CDC_DMA_HOSTLESS Capture", "capture", "TX3_CDC_DMA_UL_HL" },
 	{ "TX4_CDC_DMA_HOSTLESS", "TX4_CDC_DMA_HOSTLESS Capture", "capture", "TX4_CDC_DMA_UL_HL" },
 	{ "INT_FM_HOSTLESS", "INT_FM_HOSTLESS Playback", "playback", "INTFM_DL_HL" },
@@ -735,17 +747,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 	{
 		.playback = {
 			.stream_name = "ULTRAOUND_HOSTLESS Playback",
-#if defined (CONFIG_TARGET_PRODUCT_CETUS)
-			.aif_name = "RX1_CDC_DMA_DL_US",
-#elif defined (CONFIG_TARGET_PRODUCT_RENOIR)
-			.aif_name = "TERT_MI2S_DL_HL",
-#elif defined(CONFIG_TARGET_PRODUCT_LISA) || defined(CONFIG_TARGET_PRODUCT_MONA) || defined(CONFIG_TARGET_PRODUCT_ZIJIN)
-			.aif_name = "PRI_TDM_RX_1_DL_US",
-#elif defined(CONFIG_TARGET_PRODUCT_TAOYAO)
-			.aif_name = "PRI_MI2S_DL_HL",
-#else
-			.aif_name = "TERT_TDM_RX_1_DL_US",
-#endif
 			.rates = SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_11025 |
 				SNDRV_PCM_RATE_16000 | SNDRV_PCM_RATE_22050 |
 				SNDRV_PCM_RATE_32000 | SNDRV_PCM_RATE_44100 |
@@ -768,7 +769,6 @@ static struct snd_soc_dai_driver msm_fe_dais[] = {
 	{
 		.capture = {
 			.stream_name = "ULTRAOUND_HOSTLESS Capture",
-			.aif_name = "TX4_CDC_DMA_UL_US",
 			.rates = SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_11025 |
 				SNDRV_PCM_RATE_16000 | SNDRV_PCM_RATE_22050 |
 				SNDRV_PCM_RATE_32000 | SNDRV_PCM_RATE_44100 |
