@@ -4,6 +4,7 @@
  * Copyright (C) 2020 XiaoMi, Inc.
  */
 
+#include <linux/module.h>
 #include <linux/notifier.h>
 
 static BLOCKING_NOTIFIER_HEAD(mi_disp_notifier_list);
@@ -46,3 +47,6 @@ int mi_disp_notifier_call_chain(unsigned long val, void *v)
 	return blocking_notifier_call_chain(&mi_disp_notifier_list, val, v);
 }
 EXPORT_SYMBOL(mi_disp_notifier_call_chain);
+
+MODULE_LICENSE("GPL v2");
+MODULE_DESCRIPTION("Xiaomi display blank/unblank notifier chain (split out of msm_drm)");
