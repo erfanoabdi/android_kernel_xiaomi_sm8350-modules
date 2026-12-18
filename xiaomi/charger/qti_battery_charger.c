@@ -71,7 +71,6 @@ static const int wls_prop_map[WLS_PROP_MAX] = {
 	[WLS_VOLT_MAX]		= POWER_SUPPLY_PROP_VOLTAGE_MAX,
 	[WLS_CURR_NOW]		= POWER_SUPPLY_PROP_CURRENT_NOW,
 	[WLS_CURR_MAX]		= POWER_SUPPLY_PROP_CURRENT_MAX,
-	[WLS_TX_ADAPTER]	= POWER_SUPPLY_PROP_TX_ADAPTER,
 };
 
 static const int xm_prop_map[XM_PROP_MAX] = {
@@ -663,9 +662,6 @@ static enum power_supply_property wls_props[] = {
 	POWER_SUPPLY_PROP_VOLTAGE_MAX,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_CURRENT_MAX,
-#if defined(CONFIG_MI_WIRELESS)
-	POWER_SUPPLY_PROP_TX_ADAPTER,
-#endif
 };
 
 static const struct power_supply_desc wls_psy_desc = {
@@ -746,6 +742,20 @@ typedef enum {
   POWER_SUPPLY_USB_REAL_TYPE_USB_FLOAT=0x83,
   POWER_SUPPLY_USB_REAL_TYPE_HVDCP3_CLASSB=0x84,
 } power_supply_usb_type;
+
+/*
+ * Xiaomi quick_charge_type: msm-5.4/our old tree added POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE
+ * to the (built-in) power_supply core. A GKI module cannot extend that enum/table, so it is
+ * a plain psy sysfs attribute (power_supply_config.attr_grp) with the same name.
+ */
+enum power_supply_quick_charge_type {
+	QUICK_CHARGE_NORMAL = 0,		/* Charging Power <= 10W */
+	QUICK_CHARGE_FAST,			/* 10W < Charging Power <= 20W */
+	QUICK_CHARGE_FLASH,			/* 20W < Charging Power <= 30W */
+	QUICK_CHARGE_TURBE,			/* 30W < Charging Power <= 50W */
+	QUICK_CHARGE_SUPER,			/* Charging Power > 50W */
+	QUICK_CHARGE_MAX,
+};
 
 struct quick_charge {
 	int adap_type;
@@ -868,12 +878,6 @@ int usb_psy_get_prop(struct power_supply *psy,
 	int prop_id, rc;
 
 	pval->intval = -ENODATA;
-	if (prop == POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE)
-	{
-		pval->intval = get_quick_charge_type(bcdev);
-		return 0;
-	}
-
 	prop_id = get_property_id(pst, prop);
 	if (prop_id < 0)
 		return prop_id;
@@ -934,7 +938,6 @@ static enum power_supply_property usb_props[] = {
 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
 	POWER_SUPPLY_PROP_USB_TYPE,
 	POWER_SUPPLY_PROP_TEMP,
-	POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE,
 };
 
 static enum power_supply_usb_type usb_psy_supported_types[] = {
@@ -1210,6 +1213,18 @@ static struct thermal_zone_device_ops psy_tzd_ops = {
 };
 #endif
 
+
+static ssize_t quick_charge_type_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct battery_chg_dev *bcdev = power_supply_get_drvdata(psy);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", get_quick_charge_type(bcdev));
+}
+static DEVICE_ATTR_RO(quick_charge_type);
+static struct attribute *mi_usb_attrs[] = { &dev_attr_quick_charge_type.attr, NULL };
+ATTRIBUTE_GROUPS(mi_usb);
+
 static int battery_chg_init_psy(struct battery_chg_dev *bcdev)
 {
 	struct power_supply_config psy_cfg = {};
@@ -1232,8 +1247,10 @@ static int battery_chg_init_psy(struct battery_chg_dev *bcdev)
 					0, 0, psy, &psy_tzd_ops, NULL, 0, 0);
 #endif
 
+	psy_cfg.attr_grp = mi_usb_groups;
 	bcdev->psy_list[PSY_TYPE_USB].psy =
 		devm_power_supply_register(bcdev->dev, &usb_psy_desc, &psy_cfg);
+	psy_cfg.attr_grp = NULL;
 	if (IS_ERR(bcdev->psy_list[PSY_TYPE_USB].psy)) {
 		rc = PTR_ERR(bcdev->psy_list[PSY_TYPE_USB].psy);
 		pr_err("Failed to register USB power supply, rc=%d\n", rc);
