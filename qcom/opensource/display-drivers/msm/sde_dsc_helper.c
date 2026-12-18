@@ -8,6 +8,8 @@
 #include "sde_dsc_helper.h"
 #include "sde_kms.h"
 
+#define DSC_PANEL_ID(dsc) (container_of(dsc, struct msm_display_dsc_info, config)->dsc_panel_id)
+
 
 #define SDE_DSC_PPS_SIZE       128
 
@@ -332,22 +334,22 @@ int sde_dsc_populate_dsc_config(struct drm_dsc_config *dsc, int scr_ver) {
 		dsc->rc_buf_thresh[i] = sde_dsc_rc_buf_thresh[i];
 
 	for (i = 0; i < DSC_NUM_BUF_RANGES; i++) {
-		if (((dsc->dsc_panel_id >> 8) == 0x4D3230003602)) {
+		if (((DSC_PANEL_ID(dsc) >> 8) == 0x4D3230003602)) {
 			dsc->rc_range_params[i].range_min_qp =
 				sde_dsc_rc_range_min_qp_nt37703[ratio_idx][i];
 		} else {
 			dsc->rc_range_params[i].range_min_qp =
 				sde_dsc_rc_range_min_qp[ratio_idx][i];
 		}
-		if (((dsc->dsc_panel_id >> 8) == 0x4B39003602) || ((dsc->dsc_panel_id >> 8) == 0x4B38004202)
-			|| ((dsc->dsc_panel_id >> 24) == 0x4B335300)||((dsc->dsc_panel_id >> 8) == 0x4B3944003602)
-			|| ((dsc->dsc_panel_id >> 8) == 0x4B3942004202)||((dsc->dsc_panel_id >> 8) == 0x4C39004202)
-			|| ((dsc->dsc_panel_id >> 8) == 0x4C39003602)||((dsc->dsc_panel_id >> 8) == 0x4B3945003502)
-			|| ((dsc->dsc_panel_id >> 8) == 0x4B3945004202)) {
+		if (((DSC_PANEL_ID(dsc) >> 8) == 0x4B39003602) || ((DSC_PANEL_ID(dsc) >> 8) == 0x4B38004202)
+			|| ((DSC_PANEL_ID(dsc) >> 24) == 0x4B335300)||((DSC_PANEL_ID(dsc) >> 8) == 0x4B3944003602)
+			|| ((DSC_PANEL_ID(dsc) >> 8) == 0x4B3942004202)||((DSC_PANEL_ID(dsc) >> 8) == 0x4C39004202)
+			|| ((DSC_PANEL_ID(dsc) >> 8) == 0x4C39003602)||((DSC_PANEL_ID(dsc) >> 8) == 0x4B3945003502)
+			|| ((DSC_PANEL_ID(dsc) >> 8) == 0x4B3945004202)) {
 			dsc->rc_range_params[i].range_max_qp =
 				sde_dsc_rc_range_max_qp_nt[ratio_idx][i];
 
-		} else if (((dsc->dsc_panel_id >> 8) == 0x4D3230003602)) {
+		} else if (((DSC_PANEL_ID(dsc) >> 8) == 0x4D3230003602)) {
 			dsc->rc_range_params[i].range_max_qp =
 				sde_dsc_rc_range_max_qp_nt37703[ratio_idx][i];
 		} else {
@@ -355,7 +357,7 @@ int sde_dsc_populate_dsc_config(struct drm_dsc_config *dsc, int scr_ver) {
 				sde_dsc_rc_range_max_qp[ratio_idx][i];
 		}
 
-		if (((dsc->dsc_panel_id >> 8) == 0x4D3230003602)) {
+		if (((DSC_PANEL_ID(dsc) >> 8) == 0x4D3230003602)) {
 			dsc->rc_range_params[i].range_bpg_offset =
 				sde_dsc_rc_range_bpg_nt37703[ratio_idx][i];
 		} else {
@@ -637,7 +639,7 @@ int sde_dsc_create_pps_buf_cmd(struct msm_display_dsc_info *dsc_info,
 	}
 
 	if (dsc->dsc_version_minor == 0x2) {
-		if (((dsc->dsc_panel_id >> 8) == 0x4D3230003602)) {
+		if (((DSC_PANEL_ID(dsc) >> 8) == 0x4D3230003602)) {
 			data = 0;
 		}
 		if (dsc->native_422)

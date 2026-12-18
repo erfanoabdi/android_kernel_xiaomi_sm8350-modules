@@ -35,7 +35,7 @@ static struct dsi_display_mode_priv_info default_priv_info = {
  * GKI struct drm_display_mode has no ->private: keep the dsi priv_info of a mode in a
  * module-local table keyed by timing (shortcut: one entry per distinct
  * hdisplay/vdisplay/clock/fps, so two DSI displays with identical timings but
- * different priv_info would collide).
+ * different priv_info would collide; haydn has one panel).
  */
 #define DSI_PRIV_TBL_SZ 32
 static struct {

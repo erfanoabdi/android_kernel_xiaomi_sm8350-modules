@@ -389,6 +389,8 @@ struct msm_roi_caps {
  */
 struct msm_display_dsc_info {
 	struct drm_dsc_config config;
+	/* Xiaomi panel id; not in GKI struct drm_dsc_config */
+	u64 dsc_panel_id;
 	u8 scr_rev;
 
 	int initial_lines;
