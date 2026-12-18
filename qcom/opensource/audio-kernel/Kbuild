@@ -14,7 +14,7 @@ LINUXINCLUDE    += \
                 -I$(AUDIO_ROOT)/include
 
 #for mius start
-ifeq ($(CONFIG_MIUS_PROXIMITY), y)
+ifneq ($(CONFIG_MIUS_PROXIMITY),)
 LINUXINCLUDE    += \
                 -I$(AUDIO_ROOT)/include/mius
 endif

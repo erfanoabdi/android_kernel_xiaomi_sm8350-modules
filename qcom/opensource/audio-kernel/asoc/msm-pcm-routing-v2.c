@@ -73,7 +73,7 @@
 #include <elliptic/elliptic_mixer_controls.h>
 #endif
 /* for mius start */
-#ifdef CONFIG_MIUS_PROXIMITY
+#if IS_ENABLED(CONFIG_MIUS_PROXIMITY)
 #include <dsp/apr_mius.h>
 #include <mius/mius_mixer_controls.h>
 #endif
@@ -44158,7 +44158,7 @@ static int msm_routing_probe(struct snd_soc_component *component)
 			port_multi_channel_map_mixer_controls,
 			ARRAY_SIZE(port_multi_channel_map_mixer_controls));
 	/* for mius start */
-#ifdef CONFIG_MIUS_PROXIMITY
+#if IS_ENABLED(CONFIG_MIUS_PROXIMITY)
 	mius_add_component_controls(component);
 #endif
 	/* for mius end */
