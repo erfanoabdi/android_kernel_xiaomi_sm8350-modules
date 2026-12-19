@@ -1,31 +1,16 @@
-ifneq ($(KERNELRELEASE),)
-    obj-$(CONFIG_TOUCHSCREEN_FOCALTECH) += focaltech_touch.o
-    focaltech_touch-y := focaltech_core.o \
-                         focaltech_ex_fun.o \
-                         focaltech_ex_mode.o \
-                         focaltech_gesture.o \
-                         focaltech_esdcheck.o \
-                         focaltech_spi.o \
-                         focaltech_point_report_check.o \
-                         focaltech_flash.o \
-                         focaltech_flash/focaltech_upgrade_ft3658u.o \
-                         focaltech_test/focaltech_test.o \
-                         focaltech_test/focaltech_test_ini.o \
-                         focaltech_test/supported_ic/focaltech_test_ft3658u.o
-else
-    KDIR = $(OUT)/obj/KERNEL_OBJ
-    CROSS_COMPILE = $(ANDROID_TOOLCHAIN)/aarch64-linux-android-
-    CLANG = $(ANDROID_BUILD_TOP)/prebuilts/clang/host/linux-x86/clang-r370808
-    REAL_CC = $(CLANG)/bin/clang
-    AR = $(CLANG)/bin/llvm-ar
-    LLVM_NM = $(CLANG)/bin/llvm-nm
-    LD = $(CLANG)/bin/ld.lld
+KBUILD_OPTIONS += XIAOMI_ROOT=$(KERNEL_SRC)/$(M)
 
-.PHONY: clean
+all: modules
 
-default:
-	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) REAL_CC=$(REAL_CC) CLANG_TRIPLE=aarch64-linux-gnu- AR=$(AR) LLVM_NM=$(LLVM_NM) LD=$(LD) -C $(KDIR) M=$(PWD) modules
+modules:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
+
+modules_install:
+	$(MAKE) INSTALL_MOD_STRIP=1 -C $(KERNEL_SRC) M=$(M) modules_install
+
+%:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) $@ $(KBUILD_OPTIONS)
+
 clean:
-	@rm -rf *.order *.symvers* .tmp_versions
-	@find -name "*.o*" -o -name "*.mod*" -o -name "*.ko*" | xargs rm -f
-endif
+	rm -f *.o *.ko *.mod.c *.mod.o *~ .*.cmd Module.symvers modules.order
+	rm -rf .tmp_versions
