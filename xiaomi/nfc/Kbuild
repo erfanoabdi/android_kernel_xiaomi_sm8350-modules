@@ -1,0 +1,2 @@
+obj-m += nfc_i2c.o
+nfc_i2c-y := nfc_common.o nfc_i2c_drv.o
