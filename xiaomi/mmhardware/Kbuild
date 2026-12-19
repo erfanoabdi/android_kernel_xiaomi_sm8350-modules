@@ -1,0 +1,2 @@
+obj-m += mmhardware_others.o
+ccflags-y += -I$(src)/include
