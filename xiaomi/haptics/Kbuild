@@ -1,0 +1,2 @@
+obj-m += qcom-hv-haptics.o
+ccflags-y += -DQCOM_HAPTIC_F0_PROTECT -DCONFIG_TARGET_PRODUCT_HAYDN
