@@ -1540,6 +1540,7 @@ static int haptics_open_loop_drive_config(struct haptics_chip *chip, bool en)
 
 	if ((is_boost_vreg_enabled_in_open_loop(chip) ||
 			chip->hboost_enabled || is_haptics_external_powered(chip)) && en) {
+#if !defined(QCOM_HAPTIC_BOB)
 		/*
 		 * Only set force-VREG-ready here if hBoost is not used by charger firmware.
 		 * In the case of charger firmware enabling hBoost, force-VREG-ready will be
@@ -1550,6 +1551,7 @@ static int haptics_open_loop_drive_config(struct haptics_chip *chip, bool en)
 			if (rc < 0)
 				return rc;
 		}
+#endif
 
 		/* Toggle RC_CLK_CAL_EN if it's in auto mode */
 		rc = haptics_read(chip, chip->cfg_addr_base,
@@ -1578,6 +1580,7 @@ static int haptics_open_loop_drive_config(struct haptics_chip *chip, bool en)
 		}
 	} else if (!is_haptics_external_powered(chip) &&
 			(chip->clamped_vmax_mv == MAX_HV_VMAX_MV)) {
+#if !defined(QCOM_HAPTIC_BOB)
 		/*
 		 * Reset force-VREG-ready only when hBoost is not
 		 * used by charger firmware.
@@ -1585,6 +1588,7 @@ static int haptics_open_loop_drive_config(struct haptics_chip *chip, bool en)
 		rc = haptics_force_vreg_ready(chip, false);
 		if (rc < 0)
 			return rc;
+#endif
 	}
 
 	return 0;
