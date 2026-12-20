@@ -1863,6 +1863,64 @@ static void fts_update_gesture_state(struct fts_ts_data *ts_data, int bit, bool 
 	mutex_unlock(&ts_data->input_dev->mutex);
 }
 
+/*
+ * LineageOS double tap sensor (hardware/xiaomi/sensors) ABI:
+ *   gesture_double_tap_enabled: write 1/0 to arm the double tap gesture
+ *   gesture_double_tap_state:   reads 1 once after a double tap, then 0
+ */
+static atomic_t fts_double_tap_state = ATOMIC_INIT(0);
+
+void fts_double_tap_notify(void)
+{
+	struct device *dev = get_xiaomi_touch_dev();
+
+	atomic_set(&fts_double_tap_state, 1);
+	if (dev)
+		sysfs_notify(&dev->kobj, NULL, "gesture_double_tap_state");
+}
+
+static ssize_t gesture_double_tap_state_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", atomic_xchg(&fts_double_tap_state, 0));
+}
+
+static ssize_t gesture_double_tap_enabled_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n",
+			 !!(fts_data->gesture_status & BIT(GESTURE_DOUBLETAP)));
+}
+
+static ssize_t gesture_double_tap_enabled_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	bool en;
+
+	if (kstrtobool(buf, &en))
+		return -EINVAL;
+	fts_update_gesture_state(fts_data, GESTURE_DOUBLETAP, en);
+	return count;
+}
+
+static DEVICE_ATTR_RO(gesture_double_tap_state);
+static DEVICE_ATTR_RW(gesture_double_tap_enabled);
+
+static void fts_double_tap_sysfs(bool add)
+{
+	struct device *dev = get_xiaomi_touch_dev();
+
+	if (!dev)
+		return;
+	if (add) {
+		device_create_file(dev, &dev_attr_gesture_double_tap_state);
+		device_create_file(dev, &dev_attr_gesture_double_tap_enabled);
+	} else {
+		device_remove_file(dev, &dev_attr_gesture_double_tap_state);
+		device_remove_file(dev, &dev_attr_gesture_double_tap_enabled);
+	}
+}
+
 static void fts_power_status_handler(struct fts_ts_data *ts_data, int value)
 {
 	if (value) {
@@ -2285,6 +2343,7 @@ static void fts_init_xiaomi_touchfeature(struct fts_ts_data *ts_data)
 	xiaomi_touch_interfaces.get_touch_y_resolution = fts_get_y_resolution;
 	fts_init_touchmode_data(ts_data);
 	xiaomitouch_register_modedata(0, &xiaomi_touch_interfaces);
+	fts_double_tap_sysfs(true);
 }
 #endif
 
@@ -2506,6 +2565,9 @@ static int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 
 	debugfs_remove_recursive(ts_data->tpdbg_dentry);
 	fts_remove_proc(ts_data);
+#ifdef FTS_XIAOMI_TOUCHFEATURE
+	fts_double_tap_sysfs(false);
+#endif
 	fts_remove_sysfs(ts_data);
 	fts_ex_mode_exit(ts_data);
 

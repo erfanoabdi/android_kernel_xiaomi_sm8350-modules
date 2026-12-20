@@ -315,6 +315,7 @@ int fts_bus_exit(struct fts_ts_data *ts_data);
 
 /* Gesture functions */
 int fts_gesture_init(struct fts_ts_data *ts_data);
+void fts_double_tap_notify(void);
 int fts_gesture_exit(struct fts_ts_data *ts_data);
 void fts_gesture_recovery(struct fts_ts_data *ts_data);
 int fts_gesture_readdata(struct fts_ts_data *ts_data, u8 *data);

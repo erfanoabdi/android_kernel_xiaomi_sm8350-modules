@@ -338,6 +338,9 @@ int fts_gesture_readdata(struct fts_ts_data *ts_data, u8 *data)
 										 + buf[3 + index]);
 	}
 
+	if (gesture->gesture_id == GESTURE_DOUBLECLICK)
+		fts_double_tap_notify();
+
 	/* report gesture to OS */
 	fts_gesture_report(input_dev, gesture->gesture_id);
 	return 0;
