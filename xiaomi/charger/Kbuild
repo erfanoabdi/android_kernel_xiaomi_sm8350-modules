@@ -2,3 +2,4 @@ obj-m += qti_battery_charger_main.o
 qti_battery_charger_main-y := qti_battery_charger.o qti_battery_charger_xiaomi.o
 ccflags-y += -I$(srctree)/drivers/misc/hwid/ -I$(src)/../../qcom/opensource/display-drivers/include
 ccflags-y += -DCONFIG_BQ2597X
+ccflags-y += -DCONFIG_QTI_BATTERY_CHARGER
