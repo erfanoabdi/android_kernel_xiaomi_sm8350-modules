@@ -9,6 +9,8 @@ LA.UM.9.14.r1-26700-LAHAINA.QSSI16.0.
 
 | module dir | output .ko | notes |
 |---|---|---|
+| mi_disp_notifier | mi_disp_notifier.ko | display event notifier chain, build before the qcom/ techpacks |
+| thermal | mi_thermal_interface.ko | thermal_message sysfs node |
 | nfc | nfc_i2c.ko | replaces in-tree CONFIG_NFC_QTI_I2C (set it to n) |
 | charger | qti_battery_charger_main.ko | replaces in-tree CONFIG_QTI_BATTERY_CHARGER (set to n) |
 | xiaomi_touch | xiaomi_touch.ko | |
@@ -17,8 +19,18 @@ LA.UM.9.14.r1-26700-LAHAINA.QSSI16.0.
 | haptics | qcom-hv-haptics.ko | replaces in-tree CONFIG_INPUT_QCOM_HV_HAPTICS (set to n) |
 
 The charger driver also relies on the haydn power_supply property additions in
-the kernel's `include/linux/power_supply.h`; thermal_message (mi_thermal_interface)
-is not here because it needs thermal_core internals and stays in the kernel tree.
+the kernel's `include/linux/power_supply.h`.
+
+hwid.ko and mmhardware_others.ko come from the kernel (drivers/misc,
+CONFIG_MI_HARDWARE_ID=m and CONFIG_MMHARDWARE_OTHER_DETECTION=m) because the
+in-kernel cnss2 and fsa4480 drivers use them. camera-kernel and the charger
+include "hwid.h" through -I$(srctree)/drivers/misc/hwid/, like sm8450.
+
+Kernel Kconfig symbols that only these modules used are not in the haydn GKI
+config; each module sets what it needs itself: the charger defines
+CONFIG_BQ2597X in its Kbuild, audio-kernel sets CONFIG_MIUS_PROXIMITY in
+config/lahainaauto.conf, and qcacld-3.0 gets CONFIG_QCA_CLD_WLAN=m from its
+Makefile.
 
 ## Build
 
