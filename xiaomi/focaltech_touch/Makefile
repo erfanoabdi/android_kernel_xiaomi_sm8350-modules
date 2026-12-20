@@ -1,4 +1,5 @@
 KBUILD_OPTIONS += XIAOMI_ROOT=$(KERNEL_SRC)/$(M)
+KBUILD_OPTIONS += KBUILD_EXTRA_SYMBOLS="$(OUT_DIR)/../sm8350-modules/xiaomi/xiaomi_touch/Module.symvers $(OUT_DIR)/../sm8350-modules/xiaomi/mi_disp_notifier/Module.symvers"
 
 all: modules
 
