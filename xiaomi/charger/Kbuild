@@ -1,2 +1,3 @@
 obj-m += qti_battery_charger_main.o
 qti_battery_charger_main-y := qti_battery_charger.o qti_battery_charger_xiaomi.o
+ccflags-y += -I$(src)/../hwid/include -I$(src)/../../qcom/opensource/display-drivers/include

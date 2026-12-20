@@ -13,3 +13,4 @@ focaltech_touch-y := focaltech_core.o \
 		     focaltech_test/supported_ic/focaltech_test_ft3658u.o
 
 ccflags-y += -I$(src) -I$(src)/include -I$(src)/focaltech_test
+ccflags-y += -I$(src)/../../qcom/opensource/display-drivers/include
