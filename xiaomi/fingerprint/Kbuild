@@ -1,2 +1,2 @@
 obj-m += fpc1020_tee.o
-ccflags-y += -I$(src)/../../qcom/opensource/display-drivers/include
+ccflags-y += -I$(srctree)/$(src)/../../qcom/opensource/display-drivers/include
