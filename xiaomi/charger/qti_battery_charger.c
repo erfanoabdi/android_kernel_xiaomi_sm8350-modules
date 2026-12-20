@@ -22,7 +22,7 @@
 #include <linux/soc/qcom/battery_charger.h>
 
 #if defined(CONFIG_BQ_FUEL_GAUGE)
-#include <linux/hwid.h>
+#include "hwid.h"
 #include <linux/thermal.h>
 #endif
 

@@ -5,7 +5,7 @@
  */
 
 #include <linux/module.h>
-#include <linux/hwid.h>
+#include "hwid.h"
 
 #include <dt-bindings/msm-camera.h>
 

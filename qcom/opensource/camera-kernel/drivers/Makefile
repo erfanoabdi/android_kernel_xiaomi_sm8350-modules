@@ -14,6 +14,7 @@ ccflags-y += -I$(CAMERA_KERNEL_ROOT)
 # cam_ife_match_vc_dt_pair() forces one VC/DT pair on every Titan version; keep that tested behaviour
 ccflags-y += -Wno-tautological-overlap-compare
 ccflags-y += -I$(srctree)
+ccflags-y += -I$(srctree)/drivers/misc/hwid/
 
 camera-y := \
 	cam_req_mgr/cam_req_mgr_core.o \

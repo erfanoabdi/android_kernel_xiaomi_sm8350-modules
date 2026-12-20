@@ -1,2 +1,0 @@
-obj-m += hwid.o
-ccflags-y += -I$(src)/include
