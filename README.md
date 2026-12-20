@@ -9,7 +9,6 @@ LA.UM.9.14.r1-26700-LAHAINA.QSSI16.0.
 
 | module dir | output .ko | notes |
 |---|---|---|
-| mmhardware | mmhardware_others.ko | |
 | nfc | nfc_i2c.ko | replaces in-tree CONFIG_NFC_QTI_I2C (set it to n) |
 | charger | qti_battery_charger_main.ko | replaces in-tree CONFIG_QTI_BATTERY_CHARGER (set to n) |
 | xiaomi_touch | xiaomi_touch.ko | |
