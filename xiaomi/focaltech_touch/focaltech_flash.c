@@ -1920,6 +1920,11 @@ static int fts_get_fw_file_via_i(struct fts_upgrade *upg)
  *  Output:
  *  Return: return 0 if success, otherwise return error code
  *****************************************************************************/
+#define FTS_FW_REQUEST_RETRY_MAX	36
+#define FTS_FW_REQUEST_RETRY_MS		5000
+static int fw_request_retry;
+static struct delayed_work fts_fwupg_retry_work;
+
 static int fts_fwupg_get_fw_file(struct fts_upgrade *upg, char *fw_name)
 {
 	int ret = 0;
@@ -1940,6 +1945,17 @@ static int fts_fwupg_get_fw_file(struct fts_upgrade *upg, char *fw_name)
 	if (FTS_FW_REQUEST_SUPPORT) {
 		ret = fts_get_fw_file_via_request_firmware(upg, fw_name);
 		if (ret != 0) {
+			/*
+			 * At boot the module is probed before the firmware file
+			 * can be read. The built-in image is not the one the
+			 * panel needs, so keep the IC firmware and try again.
+			 */
+			if (!fw_name && fw_request_retry < FTS_FW_REQUEST_RETRY_MAX) {
+				fw_request_retry++;
+				FTS_INFO("firmware not readable yet, retry %d/%d",
+					 fw_request_retry, FTS_FW_REQUEST_RETRY_MAX);
+				return -EAGAIN;
+			}
 			get_fw_i_flag = true;
 		}
 	} else {
@@ -2029,6 +2045,13 @@ int fts_fwupg_by_name(char *fw_name)
  *  Output:
  *  Return:
  *****************************************************************************/
+static void fts_fwupg_retry(struct work_struct *work)
+{
+	if (fwupgrade && fwupgrade->ts_data)
+		queue_work(fwupgrade->ts_data->ts_workqueue,
+			   &fwupgrade->ts_data->fwupg_work);
+}
+
 static void fts_fwupg_work(struct work_struct *work)
 {
 	int ret = 0;
@@ -2053,7 +2076,10 @@ static void fts_fwupg_work(struct work_struct *work)
 
 	/* get fw */
 	ret = fts_fwupg_get_fw_file(upg, NULL);
-	if (ret < 0) {
+	if (ret == -EAGAIN) {
+		schedule_delayed_work(&fts_fwupg_retry_work,
+				      msecs_to_jiffies(FTS_FW_REQUEST_RETRY_MS));
+	} else if (ret < 0) {
 		FTS_ERROR("get file fail, can't upgrade");
 	} else {
 		/* ic init if have */
@@ -2145,6 +2171,8 @@ int fts_fwupg_init(struct fts_ts_data *ts_data)
 
 	fwupgrade->ts_data = ts_data;
 	INIT_WORK(&ts_data->fwupg_work, fts_fwupg_work);
+	INIT_DELAYED_WORK(&fts_fwupg_retry_work, fts_fwupg_retry);
+	fw_request_retry = 0;
 
 	if (fts_get_lockdown_info(ts_data)) {
 		FTS_ERROR("failed get lockdown info!");
@@ -2159,6 +2187,7 @@ int fts_fwupg_exit(struct fts_ts_data *ts_data)
 {
 	FTS_FUNC_ENTER();
 	if (fwupgrade) {
+		cancel_delayed_work_sync(&fts_fwupg_retry_work);
 		if (fwupgrade->fw_from_request) {
 			vfree(fwupgrade->fw);
 			fwupgrade->fw = NULL;
