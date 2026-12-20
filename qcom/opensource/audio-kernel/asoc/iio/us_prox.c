@@ -37,7 +37,6 @@
 extern void iio_device_unregister(struct iio_dev *indio_dev);
 extern void iio_device_free(struct iio_dev *dev);
 extern int __iio_device_register(struct iio_dev *indio_dev, struct module *this_mod);
-extern struct iio_dev *iio_device_alloc(int sizeof_priv);
 struct iio_buffer *iio_kefifo_allocate(void);
 void iio_kefifo_free(struct iio_buffer *r);
 struct iio_poll_func
@@ -52,14 +51,11 @@ int iio_trigger_buffer_setup(struct iio_dev *indio_dev,
         irqreturn_t (*thread)(int irq, void *p),
         const struct iio_buffer_setup_ops *setup_ops);
 void iio_trigger_buffer_cleanup(struct iio_dev *indio_dev);
-int iio_triggered_buffer_postenable(struct iio_dev *indio_dev);
-int iio_triggered_buffer_predisable(struct iio_dev *indio_dev);
 void iio_dealloc_pollfunc(struct iio_poll_func *pf);
 
 
+/* 5.10 IIO core attaches/detaches the trigger poll func itself */
 static const struct iio_buffer_setup_ops iio_trigger_buffer_setup_ops = {
-    .postenable = &iio_triggered_buffer_postenable,
-    .predisable = &iio_triggered_buffer_predisable,
 };
 
 static struct us_prox_data *g_us_prox;
@@ -154,9 +150,7 @@ int us_afe_callback(int data)
 {
 	int ret;
 	struct us_prox_el_data el_data;
-	struct timespec ts;
-	getnstimeofday(&ts);
-	el_data.timestamp = timespec_to_ns(&ts);
+	el_data.timestamp = ktime_get_real_ns();
 	pr_info("%s: data = %d\n", __func__, data);
 
 	if (!data)
@@ -266,7 +260,7 @@ static int us_proximity_iio_setup(struct us_prox_data *data)
 	struct us_prox_data **priv_data;
 	int ret = 0;
 
-	idev = iio_device_alloc(sizeof(*priv_data));
+	idev = iio_device_alloc(&data->pdev->dev, sizeof(*priv_data));
 	if (!idev) {
 		pr_err("us prox IIO memory alloc fail\n");
 		return -ENOMEM;
