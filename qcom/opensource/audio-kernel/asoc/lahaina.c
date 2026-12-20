@@ -7866,6 +7866,15 @@ static struct snd_soc_dai_link msm_lahaina_dai_links[
 			ARRAY_SIZE(msm_afe_rxtx_lb_be_dai_link) +
 			ARRAY_SIZE(msm_wcn_btfm_be_dai_links)];
 
+/*
+ * The flashed (5.4) dtbo sets qcom,wcn-bt=<1>. The SLIMBUS_7 back-end links it adds
+ * defer the whole card until the WCN BT slimbus slave enumerates, which needs a
+ * working BT chip. Skip them until BT works on 5.10.
+ */
+static bool skip_wcn_bt = false;
+module_param(skip_wcn_bt, bool, 0444);
+MODULE_PARM_DESC(skip_wcn_bt, "do not add the WCN BT/FM slimbus back-end dai links");
+
 static int msm_populate_dai_link_component_of_node(
 					struct snd_soc_card *card)
 {
@@ -8321,7 +8330,7 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 #endif
 
 		rc = of_property_read_u32(dev->of_node, "qcom,wcn-bt", &val);
-		if (!rc && val) {
+		if (!skip_wcn_bt && !rc && val) {
 			dev_dbg(dev, "%s(): WCN BT support present\n",
 				__func__);
 			memcpy(msm_lahaina_dai_links + total_links,
@@ -8342,6 +8351,10 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 
 		rc = of_property_read_u32(dev->of_node, "qcom,wcn-btfm",
 					  &wcn_btfm_intf);
+		if (skip_wcn_bt) {
+			rc = 0;
+			wcn_btfm_intf = 0;
+		}
 		if (rc) {
 			dev_dbg(dev, "%s: No DT match wcn btfm interface\n",
 				__func__);
