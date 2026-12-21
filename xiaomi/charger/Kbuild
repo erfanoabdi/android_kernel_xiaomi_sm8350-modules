@@ -1,5 +1,25 @@
 obj-m += qti_battery_charger_main.o
 qti_battery_charger_main-y := qti_battery_charger.o qti_battery_charger_xiaomi.o
 ccflags-y += -I$(srctree)/drivers/misc/hwid/ -I$(srctree)/$(src)/../../qcom/opensource/display-drivers/include
+
+# Per-device charger features: the BQ_* and MI_WIRELESS switches the 5.4
+# kernel fragments set for each device (TARGET_PRODUCT is the device name).
+ifneq (,$(filter-out venus cetus,$(TARGET_PRODUCT)))
 ccflags-y += -DCONFIG_BQ2597X
+endif
+ifeq (,$(TARGET_PRODUCT))
+ccflags-y += -DCONFIG_BQ2597X
+endif
+ifneq (,$(filter venus star odin cetus,$(TARGET_PRODUCT)))
+ccflags-y += -DCONFIG_BQ_FUEL_GAUGE
+endif
+ifneq (,$(filter venus star,$(TARGET_PRODUCT)))
+ccflags-y += -DCONFIG_BQ_FG_1S
+endif
+ifneq (,$(filter venus star odin,$(TARGET_PRODUCT)))
+ccflags-y += -DCONFIG_MI_WIRELESS
+endif
+ifeq ($(TARGET_PRODUCT),venus)
+ccflags-y += -DCONFIG_VENUS_FOR_BUILD
+endif
 ccflags-y += -DCONFIG_QTI_BATTERY_CHARGER
