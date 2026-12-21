@@ -83,7 +83,7 @@
 #include <drm/mi_disp_notifier.h>
 
 #ifdef FTS_XIAOMI_TOUCHFEATURE
-#include "../xiaomi/xiaomi_touch.h"
+#include "../xiaomi_touch_dual/xiaomi_touch.h"
 #endif
 
 /**
@@ -3552,12 +3552,11 @@ static int fts_pure_raw_open(struct inode *inode, struct file *file)
 	return seq_open(file, &fts_pure_raw_seq_ops);
 };
 
-static const struct file_operations fts_pure_raw_ops = {
-	.owner = THIS_MODULE,
-	.open = fts_pure_raw_open,
-	.read = seq_read,
-	.llseek = seq_lseek,
-	.release = seq_release,
+static const struct proc_ops fts_pure_raw_ops = {
+	.proc_open = fts_pure_raw_open,
+	.proc_read = seq_read,
+	.proc_lseek = seq_lseek,
+	.proc_release = seq_release,
 };
 
 /**@}*/
@@ -7261,9 +7260,9 @@ out:
 	return retval;
 }
 
-static const struct file_operations fts_selftest_ops = {
-	.read = fts_selftest_read,
-	.write = fts_selftest_write,
+static const struct proc_ops fts_selftest_ops = {
+	.proc_read = fts_selftest_read,
+	.proc_write = fts_selftest_write,
 };
 
 static ssize_t fts_datadump_read(struct file *file, char __user *buf,
@@ -7319,8 +7318,8 @@ out:
 	return cnt1 + cnt2 + cnt3;
 }
 
-static const struct file_operations fts_datadump_ops = {
-	.read = fts_datadump_read,
+static const struct proc_ops fts_datadump_ops = {
+	.proc_read = fts_datadump_read,
 };
 
 #define TP_INFO_MAX_LENGTH 50
@@ -7345,8 +7344,8 @@ static ssize_t fts_fw_version_read(struct file *file, char __user *buf,
 		return cnt;
 }
 
-static const struct file_operations fts_fw_version_ops = {
-	.read = fts_fw_version_read,
+static const struct proc_ops fts_fw_version_ops = {
+	.proc_read = fts_fw_version_read,
 };
 
 static ssize_t fts_lockdown_info_read(struct file *file, char __user *buf,
@@ -7380,8 +7379,8 @@ out:
 		return cnt;
 }
 
-static const struct file_operations fts_lockdown_info_ops = {
-	.read = fts_lockdown_info_read,
+static const struct proc_ops fts_lockdown_info_ops = {
+	.proc_read = fts_lockdown_info_read,
 };
 
 #ifdef CONFIG_PM
