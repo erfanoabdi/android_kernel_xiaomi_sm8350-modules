@@ -1,0 +1,5 @@
+obj-m += cyttsp5.o cyttsp5_i2c.o cyttsp5_loader.o cyttsp5_device_access.o
+cyttsp5-y := cyttsp5_core.o cyttsp5_mt_common.o cyttsp5_platform.o \
+	     cyttsp5_mtb.o cyttsp5_devtree.o
+ccflags-y += -DCONFIG_TOUCHSCREEN_CYPRESS_CYTTSP5_MODULE
+ccflags-y += -I$(srctree)/$(src)/../../qcom/opensource/display-drivers/include
