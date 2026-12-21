@@ -30,7 +30,7 @@
 #include <linux/kthread.h>
 
 #ifdef CYTTSP5_XIAOMI_TOUCHFEATURE
-#include "../xiaomi/xiaomi_touch.h"
+#include "../xiaomi_touch/xiaomi_touch.h"
 #endif
 
 #define CY_CORE_STARTUP_RETRY_COUNT		3
