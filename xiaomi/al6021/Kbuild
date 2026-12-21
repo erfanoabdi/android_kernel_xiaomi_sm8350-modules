@@ -1,0 +1,2 @@
+obj-m += al6021.o
+ccflags-y += -I$(srctree)/$(src)/include
