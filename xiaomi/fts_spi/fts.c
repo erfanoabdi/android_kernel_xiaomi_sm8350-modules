@@ -81,7 +81,7 @@
 #include <linux/time.h>
 
 #ifdef FTS_XIAOMI_TOUCHFEATURE
-#include "../xiaomi/xiaomi_touch.h"
+#include "../xiaomi_touch/xiaomi_touch.h"
 #endif
 #include <linux/hwid.h>
 
@@ -2576,7 +2576,7 @@ static int fts_read_thp_frame(struct fts_ts_info *info)
 	int crc = 0;
 	int retry = 3;
 	static u64 thp_cnt = 0;
-	struct timespec ts;
+	struct timespec64 ts;
 	struct rtc_time tm;
 
 	force_len = getForceLen();
@@ -2595,9 +2595,9 @@ static int fts_read_thp_frame(struct fts_ts_info *info)
 		}
 		crc = thp_crc32_check((int *)(&info->thp_frame.thp_frame_buf[0x14]), node_data_size / 4 -5);
 		if (crc == ((int *)info->thp_frame.thp_frame_buf)[1]) {
-			getnstimeofday(&ts);
-			info->thp_frame.time_ns = timespec_to_ns(&ts);
-			rtc_time_to_tm(ts.tv_sec, &tm);
+			ktime_get_real_ts64(&ts);
+			info->thp_frame.time_ns = timespec64_to_ns(&ts);
+			rtc_time64_to_tm(ts.tv_sec, &tm);
 			info->thp_frame.frm_cnt = thp_cnt++;
 			/*
 			printk("raw time[%d-%02d-%02d %02d:%02d:%02d.%06lu]\n",
@@ -2624,7 +2624,7 @@ static int fts_read_thp_frame(struct fts_ts_info *info)
 	logError(0, "%s %s row:%d col:%d\n", tag, __func__,  info->thp_frame.thp_frame_buf[0x30], info->thp_frame.thp_frame_buf[0x31]);
 	logError(0, "%s %s frame no:%d\n", tag, __func__,	((short *)info->thp_frame.thp_frame_buf)[14]);
 */
-	return node_data_size + sizeof(long long) + sizeof(struct timeval);
+	return node_data_size + sizeof(long long) + sizeof(struct __kernel_old_timeval);
 }
 
 static const char *fts_get_config(struct fts_ts_info *info);
@@ -7665,9 +7665,9 @@ out:
 	return retval;
 }
 
-static const struct file_operations fts_selftest_ops = {
-	.read = fts_selftest_read,
-	.write = fts_selftest_write,
+static const struct proc_ops fts_selftest_ops = {
+	.proc_read = fts_selftest_read,
+	.proc_write = fts_selftest_write,
 };
 
 static ssize_t fts_datadump_read(struct file *file, char __user *buf,
@@ -7723,8 +7723,8 @@ out:
 	return cnt1 + cnt2 + cnt3;
 }
 
-static const struct file_operations fts_datadump_ops = {
-	.read = fts_datadump_read,
+static const struct proc_ops fts_datadump_ops = {
+	.proc_read = fts_datadump_read,
 };
 
 #define TP_INFO_MAX_LENGTH 50
@@ -7749,8 +7749,8 @@ static ssize_t fts_fw_version_read(struct file *file, char __user *buf,
 		return cnt;
 }
 
-static const struct file_operations fts_fw_version_ops = {
-	.read = fts_fw_version_read,
+static const struct proc_ops fts_fw_version_ops = {
+	.proc_read = fts_fw_version_read,
 };
 
 static ssize_t fts_lockdown_info_read(struct file *file, char __user *buf,
@@ -7784,8 +7784,8 @@ out:
 		return cnt;
 }
 
-static const struct file_operations fts_lockdown_info_ops = {
-	.read = fts_lockdown_info_read,
+static const struct proc_ops fts_lockdown_info_ops = {
+	.proc_read = fts_lockdown_info_read,
 };
 
 #ifdef CONFIG_PM
