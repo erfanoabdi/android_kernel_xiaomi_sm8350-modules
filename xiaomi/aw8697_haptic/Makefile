@@ -1,8 +1,16 @@
-ifeq ($(TARGET_PRODUCT),lmi)
-CDEFINES += -DUSE_CONT_F0_CALI
-KBUILD_CPPFLAGS += $(CDEFINES)
-endif
+KBUILD_OPTIONS += XIAOMI_ROOT=$(KERNEL_SRC)/$(M)
 
-aw8697-haptic-objs = ringbuffer.o aw8697.o
+all: modules
 
-obj-$(CONFIG_INPUT_AW8697_HAPTIC)	+= aw8697-haptic.o
+modules:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
+
+modules_install:
+	$(MAKE) INSTALL_MOD_STRIP=1 -C $(KERNEL_SRC) M=$(M) modules_install
+
+%:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) $@ $(KBUILD_OPTIONS)
+
+clean:
+	rm -f *.o *.ko *.mod.c *.mod.o *~ .*.cmd Module.symvers modules.order
+	rm -rf .tmp_versions
