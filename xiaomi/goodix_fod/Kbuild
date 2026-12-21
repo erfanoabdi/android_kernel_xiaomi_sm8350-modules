@@ -1,0 +1,3 @@
+obj-m += goodix_fod.o
+goodix_fod-y := gf_spi.o platform.o netlink.o
+ccflags-y += -I$(srctree)/$(src)/../../qcom/opensource/display-drivers/include
