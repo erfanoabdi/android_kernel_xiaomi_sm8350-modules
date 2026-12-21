@@ -1,0 +1,2 @@
+obj-m += xiaomi_touch_dual.o
+xiaomi_touch_dual-y := xiaomi_touch.o
